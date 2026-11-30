@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="build" content="1130-123037-noah-mascot">
+<meta name="build" content="1130-151350-noah-everywhere">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Race to the Ark</title>
@@ -75,8 +75,12 @@
   .howto { position: absolute; transform: translateX(-50%); z-index: 21; display: flex; gap: 0.8em; pointer-events: none; }
   .howto .hcard { background: rgba(255,248,230,0.94); border: 0.18em solid #1d3b52; border-radius: 0.8em; padding: 0.4em 0.6em 0.5em; text-align: center;
     box-shadow: 0 0.3em 0.8em rgba(0,0,0,0.3); font: 800 1em system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1d3b52; white-space: nowrap; }
-  .howto .noah { width: 7em; height: 7.17em; margin: 0 auto 0.2em; background-size: 84em 7.17em; background-repeat: no-repeat;
+  .howto .noah { width: 7em; height: 8.12em; margin: 0 auto 0.2em; background-size: 84em 8.12em; background-repeat: no-repeat;
     animation: noahPlay 1s steps(12) infinite; }
+  .howto .noah { position: relative; }
+  .howto .noah svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .howto .noah .pulse { animation: noahFist 1s ease-in-out infinite; transform-origin: 226px 52px; }
+  @keyframes noahFist { 0%, 100% { transform: scale(0.85); } 50% { transform: scale(1.15); } }
   @keyframes noahPlay { from { background-position: 0 0; } to { background-position: -84em 0; } }
   .skihud { position: absolute; pointer-events: none; z-index: 15; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 800; color: #fff;
     text-shadow: 0 0 5px #10202b, 0 2px 0 #10202b; box-sizing: border-box; }

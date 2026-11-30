@@ -4,6 +4,7 @@ import { W, H, txt, rng, Hold, session, charById, setupPanes, UI_X } from '../..
 import { Stage3D } from '../../js/stage3d.js';
 import { demoPose } from './posedemo.js';
 import { finishGame } from '../../js/games.js';
+import { showHowTo } from '../../js/howto.js';
 
 const ROUND_MS = 30000;
 const HOLD_MS = 450;
@@ -80,7 +81,9 @@ export class PasswordScene extends Phaser.Scene {
       txt(42, '#fff8e6', { stroke: '#1d1206', strokeThickness: 10 })).setOrigin(0.5).setDepth(60);
     this.state = 'intro';
     this.p.forEach((pp) => this.showCurrent(pp));
-    this.time.delayedCall(3500, () => { this.intro.setText(''); this.state = 'play'; this.endAt = this.time.now + ROUND_MS; });
+    this.howto = showHowTo(this.game, ['copy']);
+    this.events.once('shutdown', () => { this.howto?.remove(); this.howto = null; });
+    this.time.delayedCall(3500, () => { this.howto?.remove(); this.howto = null; this.intro.setText(''); this.state = 'play'; this.endAt = this.time.now + ROUND_MS; });
   }
 
   keyAt(i) { return this.stream[i % this.stream.length]; }

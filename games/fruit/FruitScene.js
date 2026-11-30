@@ -8,6 +8,7 @@ import { tracker, input, PLAYER_CSS } from '../../js/core.js';
 import { W, H, rng, session, charById } from '../../js/scenes/common.js';
 import { Stage3D, OverlayText } from '../../js/stage3d.js';
 import { finishGame } from '../../js/games.js';
+import { showHowTo } from '../../js/howto.js';
 import { ANIMAL_SIZE } from '../../js/models.js';
 
 const ROUND_MS = 60000;
@@ -112,8 +113,10 @@ export class FruitScene extends Phaser.Scene {
     this.timer = new OverlayText(this.game, W / 2, n >= 3 ? H / 2 : 44, n >= 3 ? 40 : 52);
     this.banner = new OverlayText(this.game, W / 2, H / 2 - 40, 110);
     this.help = new OverlayText(this.game, W / 2, H / 2 + 70, 30);
-    this.help.setText('💭 Your animal is hungry for the fruit in its bubble\n🙌 Catch it with your hands  ·  😋 bring it to your mouth\nThe wrong fruit? Yuck! Drop it and catch another\n⬇️ Missed one? Squat down and pick it up off the floor');
+    this.help.setText('💭 Your animal is hungry for the fruit in its bubble — the wrong fruit? Yuck!');
+    this.howto = showHowTo(this.game, ['catch', 'eat', 'squat']);
     this.events.once('shutdown', () => {
+      this.howto?.remove(); this.howto = null;
       this.stage.destroy(); this.timer.destroy(); this.banner.destroy(); this.help.destroy();
       this.p.forEach((pp) => { pp.bubble.destroy(); pp.chip.remove(); pp.msg.destroy(); pp.lost.destroy(); });
       this.popups.forEach((o) => o.destroy());
@@ -128,7 +131,7 @@ export class FruitScene extends Phaser.Scene {
       }],
       [3600, () => this.banner.setText('2!')],
       [4600, () => this.banner.setText('1!')],
-      [5600, () => { this.banner.setText('GO!!!'); this.help.setText(''); this.state = 'play'; this.startAt = performance.now(); this.nextDrop = 0; }],
+      [5600, () => { this.banner.setText('GO!!!'); this.help.setText(''); this.howto?.remove(); this.howto = null; this.state = 'play'; this.startAt = performance.now(); this.nextDrop = 0; }],
       [6400, () => { if (this.banner.text === 'GO!!!') this.banner.setText(''); }],
     ];
     this.enterKey = this.input.keyboard.addKey('SPACE');

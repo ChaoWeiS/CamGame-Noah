@@ -10,6 +10,7 @@ import { tracker, input, PLAYER_CSS } from '../../js/core.js';
 import { W, H, rng, session, charById } from '../../js/scenes/common.js';
 import { Stage3D, OverlayText } from '../../js/stage3d.js';
 import { finishGame } from '../../js/games.js';
+import { showHowTo } from '../../js/howto.js';
 import { ANIMAL_SIZE } from '../../js/models.js';
 
 const ROUND_MS = 75000;
@@ -175,9 +176,11 @@ export class KitchenScene extends Phaser.Scene {
     });
     this.timer = new OverlayText(this.game, W / 2, n >= 3 ? H / 2 : H - 30, n >= 3 ? 40 : 44);
     this.banner = new OverlayText(this.game, W / 2, H / 2 - 40, 110);
-    this.help = new OverlayText(this.game, W / 2, H / 2 + 70, 28);
-    this.help.setText('📜 Cook the dish on your card — ingredients in order!\n🙌 Stretch to an ingredient and make a fist ✊ (or hold your paw there)\n🍲 Bring it to the pot — the wrong one and the pot is poured away!');
+    this.help = new OverlayText(this.game, W / 2, H / 2 + 45, 28);
+    this.help.setText('📜 Cook the dish on your card — ingredients in order!\nThe wrong one and the pot is poured away!');
+    this.howto = showHowTo(this.game, ['reach', 'grab', 'carry']);
     this.events.once('shutdown', () => {
+      this.howto?.remove(); this.howto = null;
       this.stage.destroy(); this.timer.destroy(); this.banner.destroy(); this.help.destroy();
       this.p.forEach((pp) => { pp.card.destroy(); pp.chip.remove(); pp.msg.destroy(); pp.lost.destroy(); });
     });
@@ -191,7 +194,7 @@ export class KitchenScene extends Phaser.Scene {
       }],
       [3600, () => this.banner.setText('2!')],
       [4600, () => this.banner.setText('1!')],
-      [5600, () => { this.banner.setText('COOK!!!'); this.help.setText(''); this.state = 'play'; this.startAt = performance.now(); }],
+      [5600, () => { this.banner.setText('COOK!!!'); this.help.setText(''); this.howto?.remove(); this.howto = null; this.state = 'play'; this.startAt = performance.now(); }],
       [6400, () => { if (this.banner.text === 'COOK!!!') this.banner.setText(''); }],
     ];
   }

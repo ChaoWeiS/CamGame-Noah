@@ -3,6 +3,7 @@ import { W, H, txt, rng, session, ordinal, charImage, charById, setupPanes, UI_X
 import { OverlayText } from '../../js/stage3d.js';
 import { Race3D } from './race3d.js';
 import { finishGame } from '../../js/games.js';
+import { showHowTo } from '../../js/howto.js';
 
 const DH = 720;            // design height of one player's pane
 
@@ -98,7 +99,7 @@ export class RaceScene extends Phaser.Scene {
     // big messages drawn above the 3D layer (so trees never hide them)
     this.banner = new OverlayText(this.game, W / 2, H / 2 - 40, 110);
     this.events.once('shutdown', () => this.banner.destroy());
-    this.help = this.add.text(UI_X + W / 2, H / 2 + 60, 'The flood is coming — run on the spot and swing your arms to go faster!\nLean around rocks and trees · jump over logs and low branches · duck under high ones',
+    this.help = this.add.text(UI_X + W / 2, H / 2 + 50, 'The flood is coming — run to the ark!',
       txt(26, '#fff8e6', { stroke: '#1d3b52', strokeThickness: 6 })).setOrigin(0.5).setDepth(10);
 
     // 3D characters drawn over the 2.5D world (for characters that have a model)
@@ -117,6 +118,8 @@ export class RaceScene extends Phaser.Scene {
     // READY?? 3! 2! 1! GO!!!  — while "READY??" is up everyone is standing facing the
     // screen, so that's when each player's normal standing posture is measured again
     this.banner.setText('READY??');
+    this.howto = showHowTo(this.game, ['run', 'lean', 'jump', 'duck']);
+    this.events.once('shutdown', () => { this.howto?.remove(); this.howto = null; });
     const steps = [
       [1800, () => {
         for (const r of this.runners) if (r.pl.kind === 'camera' && r.pl.body && input(r.pl).present) r.pl.body.calibrateFromCurrent();
@@ -124,7 +127,7 @@ export class RaceScene extends Phaser.Scene {
       }],
       [2800, () => this.banner.setText('2!')],
       [3800, () => this.banner.setText('1!')],
-      [4800, () => { this.banner.setText('GO!!!'); this.help.setText(''); this.state = 'run'; this.runStart = this.time.now; }],
+      [4800, () => { this.banner.setText('GO!!!'); this.help.setText(''); this.howto?.remove(); this.howto = null; this.state = 'run'; this.runStart = this.time.now; }],
       [5800, () => { if (this.banner.text === 'GO!!!') this.banner.setText(''); }],
     ];
     for (const [ms, fn] of steps) this.time.delayedCall(ms, fn);
