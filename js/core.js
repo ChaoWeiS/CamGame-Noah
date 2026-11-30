@@ -259,21 +259,35 @@ class Tracker {
       x.born >= pl.lastSeen - 300 &&                                  // not someone who was already standing there
       Math.hypot(x.vx, x.vy) < 0.6 * x.torso.s * 2);                  // standing to play, not walking past
     if (!cands.length) return null;
-    const missing = this.players.filter((p) => p.kind === 'camera' && !this.tracks.some((x) => x.id === p.trackId && x.seen));
+    const lost = (q) => q.kind === 'camera' && !this.tracks.some((x) => x.id === q.trackId && x.seen);
+    const missing = this.players.filter(lost);
     let best = null, bestC = Infinity;
     for (const x of cands) {
-      const cd = clothesDiff(pl.look, x.look);
-      const size = pl.torsoS ? Math.abs(Math.log(x.torso.s / pl.torsoS)) : 0;
-      if (size > 0.7) continue;                                       // half or double the size: not them
-      const cost = (cd ?? 15) + 12 * size;
-      if (cost < bestC) { bestC = cost; best = x; }
+      const c = this.rematchCost(pl, x);
+      if (c < bestC) { bestC = c; best = x; }
     }
     if (!best) return null;
+    // two players back at once (both stepped out while the scores showed, say): don't take
+    // someone who's clearly a better match for another missing player — let them have them
+    for (const q of missing) {
+      if (q === pl || now - q.lastSeen <= REMATCH_RELAX_MS) continue;
+      if (this.rematchCost(q, best) + 5 < bestC) return null;
+    }
     const cd = clothesDiff(pl.look, best.look);
     if (cd === null || cd < 40) return best;                         // clothes close enough, in other light
     // very different clothes (a jacket came off?): only by elimination, after a long wait
     if (gone > REMATCH_ANY_MS && missing.length === 1 && cands.length === 1) return best;
     return null;
+  }
+
+  // how unlike player pl this person is: clothes most of all, then size, then how far from
+  // where pl was last seen (Infinity: can't be them)
+  rematchCost(pl, x) {
+    const size = pl.torsoS ? Math.abs(Math.log(x.torso.s / pl.torsoS)) : 0;
+    if (size > 0.7) return Infinity;                                  // half or double the size: not them
+    const cd = clothesDiff(pl.look, x.look);
+    const far = pl.torsoAt ? Math.min(3, Math.hypot(x.torso.x - pl.torsoAt.x, x.torso.y - pl.torsoAt.y) / x.torso.s) : 1;
+    return (cd ?? 15) + 12 * size + 4 * far;
   }
 
   // Two players' animals on the wrong children (after they crossed, say)? Their clothes say
