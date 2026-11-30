@@ -189,7 +189,7 @@ export class PasswordScene extends Phaser.Scene {
 
   finish() {
     this.state = 'done';
-    this.timerText.setText('0');
+    this.timerText.setText('');                 // hidden once the round is over
     this.intro.setText('The door opens! 🚪');
     finishGame(this, this.p.map((pp) => ({ slot: pp.pl.slot, score: pp.points, label: `🔑 ${pp.points} ${pp.points === 1 ? 'key' : 'keys'}` })), 2200);
   }

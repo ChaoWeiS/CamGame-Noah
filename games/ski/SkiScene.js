@@ -3,9 +3,12 @@
 //   pump both hands up and down together   → go faster
 //   arms out wide and tilted like a plane  → turn towards the lower hand
 //   turn your body sideways                → a sharp turn, but you slow down
-// Points: every coin and every pair of flags you ski through.
+// Points: every coin and every pair of flags you ski through — and, like a real race where
+// the podium matters, finishing multiplies them: 1st ×2, 2nd ×1.5, 3rd ×1.25 (so racing to
+// the bottom with nothing collected still scores nothing).
 import { tracker, input, PLAYER_CSS } from '../../js/core.js';
-import { W, H, rng, session, charById, setupPanes } from '../../js/scenes/common.js';
+import { W, H, rng, session, charById, setupPanes, ordinal } from '../../js/scenes/common.js';
+const PLACE_MULT = [2, 1.5, 1.25];   // points × this for finishing 1st, 2nd, 3rd (×1 after that, or not finishing)
 import { OverlayText } from '../../js/stage3d.js';
 import { LITE } from '../../js/mode.js';
 import { finishGame } from '../../js/games.js';
@@ -109,7 +112,7 @@ export class SkiScene extends Phaser.Scene {
     });
     this.banner = new OverlayText(this.game, W / 2, H / 2 - 40, 110);
     this.help = new OverlayText(this.game, W / 2, H / 2 + 20, 30);
-    this.help.setText('🚩 flags · 🪙 coins · 🪨 rocks!');
+    this.help.setText('🚩 flags · 🪙 coins · 🪨 rocks! · finish 1st = points ×2!');
     this.howto = showHowTo(this.game, ['pump', 'tilt', 'twist']);
     this.events.once('shutdown', () => {
       this.ski.destroy(); this.banner.destroy(); this.help.destroy(); this.howto?.remove();
@@ -227,18 +230,22 @@ export class SkiScene extends Phaser.Scene {
       sk.finished = true; sk.time = (now - this.runStart) / 1000;
       this.finishCount++;
       if (!this.firstFinishAt) this.firstFinishAt = now;
-      sk.hud.msg(`Finished! 🎉 ⭐ ${sk.points}`, 1e9);
+      sk.place = this.finishCount; sk.mult = PLACE_MULT[sk.place - 1] ?? 1;
+      sk.hud.msg(`${ordinal(sk.place)}! 🎉 ⭐ ${sk.points}${sk.mult > 1 ? ` × ${sk.mult} = ${Math.round(sk.points * sk.mult)}` : ''}`, 1e9);
     }
   }
 
   end() {
     this.state = 'done';
     this.banner.setText('Down at the ark! 🛶');
-    // more points wins; a faster time breaks a tie
-    finishGame(this, this.skiers.map((sk) => ({
-      slot: sk.pl.slot,
-      score: sk.points * 1000 - Math.min(999, sk.finished ? sk.time : 999),
-      label: `⭐ ${sk.points} ${sk.points === 1 ? 'point' : 'points'}`,
-    })), 2500);
+    // points × the finishing-place bonus; more wins, a faster time breaks a tie
+    finishGame(this, this.skiers.map((sk) => {
+      const mult = sk.finished ? sk.mult : 1, total = Math.round(sk.points * mult);
+      return {
+        slot: sk.pl.slot,
+        score: total * 1000 - Math.min(999, sk.finished ? sk.time : 999),
+        label: `⭐ ${total}` + (mult > 1 ? ` (${sk.points} × ${mult}, ${ordinal(sk.place)} down)` : sk.finished ? '' : ' (didn\'t finish)'),
+      };
+    }), 2500);
   }
 }

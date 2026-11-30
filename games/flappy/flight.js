@@ -447,7 +447,7 @@ export class FlightScene extends Phaser.Scene {
     while (this.steps.length && now - this.t0 >= this.steps[0][0]) this.steps.shift()[1]();
     const playing = this.state === 'play';
     const left = playing ? Math.max(0, this.M.roundMs - (now - this.startAt)) : this.M.roundMs;
-    this.timer.setText(`⏱ ${Math.ceil(left / 1000)}`);
+    this.timer.setText(this.state === 'done' ? '' : `⏱ ${Math.ceil(left / 1000)}`);   // hidden once the round is over
     for (const f of this.flyers) this.move(f, dt, now, playing);
     this.world.render(this.flyers, this.cols, now / 1000);
     for (const f of this.flyers) {
