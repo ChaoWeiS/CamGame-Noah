@@ -104,7 +104,7 @@ export class SkiScene extends Phaser.Scene {
     this.skiers = players.map((pl, i) => {
       const sk = {
         pl, x: (i - (n - 1) / 2) * 3, d: 0, heading: 0, turnRate: 0, speed: 0, twist: 0, pump: 0,
-        points: 0, coins: 0, gates: 0, nextGate: 0, coinsGot: new Set(), crashUntil: 0, crashK: 0, safeUntil: 0,
+        points: 1, coins: 0, gates: 0,   // everyone starts with a point, so no one ends on 0 nextGate: 0, coinsGot: new Set(), crashUntil: 0, crashK: 0, safeUntil: 0,
         finished: false, time: 0, hud: new PaneHud(this.game, this.cols[i].rect, pl),
       };
       this.ski.addSkier(sk).catch((e) => console.warn('3D skier', e));
