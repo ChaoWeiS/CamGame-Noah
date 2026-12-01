@@ -287,7 +287,15 @@ class Tracker {
     if (size > 0.7) return Infinity;                                  // half or double the size: not them
     const cd = clothesDiff(pl.look, x.look);
     const far = pl.torsoAt ? Math.min(3, Math.hypot(x.torso.x - pl.torsoAt.x, x.torso.y - pl.torsoAt.y) / x.torso.s) : 1;
-    return (cd ?? 15) + 12 * size + 4 * far;
+    // standing out of the left-to-right order the players started in: probably someone else
+    let order = 0;
+    for (const q of this.players) {
+      if (q === pl || q.kind !== 'camera') continue;
+      const tq = this.tracks.find((t) => t.id === q.trackId && t.seen);
+      if (!tq) continue;
+      if (q.slot < pl.slot ? x.torso.x < tq.torso.x : x.torso.x > tq.torso.x) order += 20;
+    }
+    return (cd ?? 15) + 12 * size + 4 * far + order;
   }
 
   // Two players' animals on the wrong children (after they crossed, say)? Their clothes say
@@ -301,10 +309,17 @@ class Tracker {
       const tA = this.tracks.find((x) => x.id === A.trackId), tB = this.tracks.find((x) => x.id === B.trackId);
       const key = `${A.slot}-${B.slot}`;
       this.swapVotes = this.swapVotes || {};
-      if (!tA || !tB || !A.look || !B.look || !tA.look || !tB.look || !tA.seen || !tB.seen) { this.swapVotes[key] = 0; continue; }
-      const keep = clothesDiff(A.look, tA.look) + clothesDiff(B.look, tB.look);
-      const swap = clothesDiff(A.look, tB.look) + clothesDiff(B.look, tA.look);
-      if (swap + 14 < keep && swap < 0.6 * keep) this.swapVotes[key] = (this.swapVotes[key] || 0) + 1;
+      if (!tA || !tB || !tA.seen || !tB.seen) { this.swapVotes[key] = 0; continue; }
+      const ds = [clothesDiff(A.look, tA.look), clothesDiff(B.look, tB.look), clothesDiff(A.look, tB.look), clothesDiff(B.look, tA.look)];
+      const known = ds.every((d) => d !== null);                     // clothes not read yet: they can't say
+      const keep = known ? ds[0] + ds[1] : 0, swap = known ? ds[2] + ds[3] : 0;
+      // the games keep everyone in their own lane, so players stay in the left-to-right order
+      // they started in: two players the wrong way round (and clothes that don't clearly say
+      // otherwise — children dressed alike, say) have been mixed up
+      const gap = 0.5 * Math.max(tA.torso.s, tB.torso.s);
+      const outOfOrder = A.slot < B.slot ? tA.torso.x > tB.torso.x + gap : tB.torso.x > tA.torso.x + gap;
+      const clothesSayKeep = keep + 14 < swap && keep < 0.6 * swap;
+      if ((swap + 14 < keep && swap < 0.6 * keep) || (outOfOrder && !clothesSayKeep)) this.swapVotes[key] = (this.swapVotes[key] || 0) + 1;
       else this.swapVotes[key] = 0;
       if (this.swapVotes[key] >= 3) {
         [A.trackId, B.trackId] = [B.trackId, A.trackId];
