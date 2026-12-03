@@ -142,6 +142,23 @@ export class Body {
     const b = this.base;
     const T = (torso + b.torso) / 2;
 
+    // Standing height drifts to wherever the player now stands. A jump or a duck is over in a
+    // second or so; hips that stay higher for longer mean the player stepped back (or nearer),
+    // the camera moved, or the start-up snapshot was taken mid-move — left alone, the animal
+    // would float (or sink) for the rest of the game. So a lasting change becomes the new
+    // normal: quickly when higher (no one hangs in a jump), slowly when lower (a long duck).
+    {
+      const now = performance.now(), off = (b.hipY - hip.y) / T;          // + = hips higher than at the start
+      if (Math.abs(off) > 0.12) {
+        if (this.offSince == null || Math.sign(off) !== this.offSign) { this.offSince = now; this.offSign = Math.sign(off); }
+        if (now - this.offSince > (off > 0 ? 1500 : 4000)) { b.hipY += (hip.y - b.hipY) * 0.06; b.torso += (torso - b.torso) * 0.06; }
+      } else {
+        this.offSince = null;
+        b.torso += (torso - b.torso) * 0.01;                                // size follows distance, slowly
+        b.hipY += (hip.y - b.hipY) * 0.01;                                  // and the last bit of height
+      }
+    }
+
     // Sideways: the shoulders' shift (a step or a lean), MULTIPLIED so a small step moves
     // the animal a whole lane — players standing close together don't have room to walk
     // far. side: 0 = middle, ±1 = the middle of a side lane (continuous, so the animal
