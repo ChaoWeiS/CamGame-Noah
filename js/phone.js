@@ -391,8 +391,20 @@ function draw(poses) {
   });
 }
 
+// landscape, always: on "Start camera" the page goes full screen and locks itself sideways
+// (Android; iPhones can't lock, they rely on the picture being turned upright). With the
+// screen locked to landscape the camera sends a wide picture whenever the phone is on its
+// side, whatever the phone's auto-rotate setting — and a phone still upright shows the page
+// sideways, a plain nudge to turn it.
+async function goLandscape() {
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+  } catch (_) { /* not allowed here (iPhone, or no tap): the picture-turning still works */ }
+}
 $('start').addEventListener('click', async () => {
   $('start').disabled = true;
+  goLandscape();                    // first, while this still counts as the tap
   try {
     connect();
     msg('Starting camera…');
@@ -421,6 +433,8 @@ $('start').addEventListener('click', async () => {
 });
 
 $('take').addEventListener('click', () => send({ type: 'take' }));
+// lost full screen (back gesture, say)? the next tap on the page locks landscape again
+document.addEventListener('click', () => { if (running && !document.fullscreenElement && !saver) goLandscape(); });
 $('darkBtn').addEventListener('click', (e) => { e.stopPropagation(); setTimeout(() => setSaver(true), 50); });
 
 $('preview').addEventListener('click', () => {
