@@ -114,3 +114,17 @@ function oops(what) {
 window.addEventListener('error', (e) => oops(`${e.message} @ ${(e.filename || '').split('/').slice(-2).join('/')}:${e.lineno}`));
 window.addEventListener('unhandledrejection', (e) => oops(e.reason?.stack?.split('\n').slice(0, 2).join(' ') || e.reason));
 game.events.once('ready', () => game.canvas?.addEventListener('webglcontextlost', () => oops('The screen\'s graphics were lost (WebGL context lost) — too many 3D views or out of memory')));
+
+// ---- the big screen keeps itself up to date too — but only while it's on the lobby screen,
+// never in the middle of a game
+setInterval(async () => {
+  try {
+    if (!game.scene.isActive('Lobby')) return;
+    const v = await fetch('version.json', { cache: 'no-store' }).then((r) => r.json());
+    if (!v.build || v.build === BUILD) return;
+    const u = new URL(location.href);
+    if (u.searchParams.get('v') === v.build) return;
+    u.searchParams.set('v', v.build);
+    location.replace(u);
+  } catch (_) {}
+}, 60000);

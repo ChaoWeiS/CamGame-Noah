@@ -573,6 +573,8 @@ export const net = {
         } else if (d.type === 'hello') {
           stats.camera = d.camera || '';
           stats.phoneBuild = d.build || 'old';
+          const mine = document.querySelector('meta[name=build]')?.content;
+          if (mine && d.build !== mine) { try { c.send({ type: 'update' }); } catch (_) {} }   // phone page is older: have it check for an update
           stats.phoneCam = d.cam !== false;          // older phone pages only connect once the camera runs
           this.roles();
         } else if (d.type === 'cam') {

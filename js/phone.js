@@ -80,6 +80,7 @@ function openConn(room) {
   });
   conn.on('data', (d) => {
     if (d && d.type === 'ping') conn.send({ type: 'pong', t: d.t });
+    if (d && d.type === 'update') checkUpdate();        // the big screen is on a newer build than us
     // another phone is already the camera: wait on standby (until it goes, or "Use this camera")
     // the big screen's lobby shows a small, faint copy of this camera's picture
     if (d && d.type === 'pics') wantPics = !!d.on;
@@ -433,3 +434,39 @@ $('preview').addEventListener('click', () => {
 if ($('room').value.trim()) connect();
 else setConn('Not connected — type the room code', 'wait');
 $('room').addEventListener('change', () => { if (!conn || !conn.open) { try { peer?.destroy(); } catch (_) {} peer = null; conn = null; connAt = -1e9; connect(); } });
+
+
+// ---------- staying up to date ----------
+// A phone left on its stand keeps whatever version it loaded. So: once a minute (and at once
+// when the big screen says it's newer) check the site's version; if it's moved on, reload —
+// and carry on where we were: the camera restarts by itself (the phone already allowed it),
+// and the dark screen comes back if it was on. Only a real newer version reloads, never a loop.
+const MY_BUILD = document.querySelector('meta[name=build]')?.content;
+let updating = false;
+async function checkUpdate() {
+  if (updating) return;
+  try {
+    const v = await fetch('version.json', { cache: 'no-store' }).then((r) => r.json());
+    if (!v.build || v.build === MY_BUILD) return;
+    const u = new URL(location.href);
+    if (u.searchParams.get('v') === v.build) return;                 // already tried this one: don't loop
+    updating = true;
+    try { sessionStorage.setItem('ark-resume', JSON.stringify({ cam: running, dark: saver })); } catch (_) {}
+    msg('Updating to the newest version…');
+    u.searchParams.set('v', v.build);
+    location.replace(u);
+  } catch (_) { /* offline: try again later */ }
+}
+setInterval(checkUpdate, 60000);
+// just reloaded for an update: pick up where we were
+{
+  let r = null;
+  try { r = JSON.parse(sessionStorage.getItem('ark-resume') || 'null'); sessionStorage.removeItem('ark-resume'); } catch (_) {}
+  if (r && r.cam) {
+    msg('Updated ✓ — restarting the camera…');
+    setTimeout(() => {
+      $('start').click();
+      if (r.dark) { const t = setInterval(() => { if (running) { clearInterval(t); setSaver(true); } }, 500); }
+    }, 300);
+  }
+}
