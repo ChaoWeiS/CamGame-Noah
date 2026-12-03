@@ -77,6 +77,7 @@ setInterval(() => {
     `build <b>${BUILD}</b>`,
     stats.phoneBuild && stats.phoneBuild !== BUILD ? `<span style="color:#ffb4a8">phone is on build <b>${stats.phoneBuild}</b> — reload the phone page</span>` : '',
     players ? `players: ${players}` : '',
+    players ? `swapped back <b>${stats.swapsFixed || 0}</b> · picked up again <b>${stats.rematched || 0}</b>` : '',
   ].filter(Boolean).join('<br>');
 }, 250);
 window.addEventListener('keydown', (e) => {
