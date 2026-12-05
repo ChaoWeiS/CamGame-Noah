@@ -13,6 +13,7 @@ $('room').value = params.get('room') || location.hash.replace('#', '') || '';
 let detector = null, stream = null, running = false, conn = null, peer = null;
 let frames = 0, lastFpsT = performance.now(), fps = 0, lastInf = 0;
 let showPreview = true, standby = false, wantPics = false, lastPic = 0;
+let wantHands = true;             // the big screen says when a game needs hands (older screens never do: read them)
 const picCv = document.createElement('canvas'), pctx = picCv.getContext('2d');
 const frameCv = document.createElement('canvas'), fctx = frameCv.getContext('2d');
 let rot = 0;                     // how far the picture is turned before detection (degrees)
@@ -84,8 +85,9 @@ function openConn(room) {
     // another phone is already the camera: wait on standby (until it goes, or "Use this camera")
     // the big screen's lobby shows a small, faint copy of this camera's picture
     if (d && d.type === 'pics') wantPics = !!d.on;
+    if (d && d.type === 'hands') wantHands = !!d.on;
     // face snapshots for the Hall of Fame, cut from this camera's own (sharp) picture
-    if (d && d.type === 'faces') send({ type: 'faces', id: d.id, images: frameCv.width ? cropFaces(frameCv, d.boxes || []) : [] });
+    if (d && d.type === 'faces') { if (video.videoWidth) drawFull(); send({ type: 'faces', id: d.id, images: frameCv.width ? cropFaces(frameCv, d.boxes || []) : [] }); }
     if (d && d.type === 'role') {
       standby = !d.active && !d.linked;
       setConn(d.active ? 'Connected — main camera' : d.linked ? 'Connected — linked camera' : 'Standby — another phone is the main camera (link the cameras on the big screen to use both)', standby ? 'wait' : 'ok');
@@ -245,8 +247,10 @@ function wantedRotation() {
   return r;
 }
 // the current camera picture, turned upright (returns the canvas to detect on)
-function uprightFrame() {
-  rot = wantedRotation();
+const needFull = () => !!(hands && !handsOff && wantHands);
+let frameFresh = false;
+// the full-resolution picture, turned upright (for reading hands, and face snapshots)
+function drawFull() {
   const vw = video.videoWidth, vh = video.videoHeight, side = Math.abs(rot) === 90;
   const w = side ? vh : vw, h = side ? vw : vh;
   if (frameCv.width !== w || frameCv.height !== h) { frameCv.width = w; frameCv.height = h; }
@@ -254,6 +258,30 @@ function uprightFrame() {
   fctx.translate(w / 2, h / 2);
   fctx.rotate(rot * Math.PI / 180);
   fctx.drawImage(video, -vw / 2, -vh / 2);
+  frameFresh = true;
+}
+function uprightFrame() {
+  rot = wantedRotation();
+  const vw = video.videoWidth, vh = video.videoHeight, side = Math.abs(rot) === 90;
+  const w = side ? vh : vw, h = side ? vw : vh;
+  const sw = Math.min(SMALL_W, w), sh = Math.round(sw * h / w);
+  if (smallCv.width !== sw || smallCv.height !== sh) { smallCv.width = sw; smallCv.height = sh; }
+  if (needFull()) {
+    // hands are read close up, so keep the whole full-resolution picture too
+    drawFull();
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.drawImage(frameCv, 0, 0, sw, sh);
+  } else {
+    // just the small picture the body is found in: copying the full 1600×1200 picture
+    // every frame is wasted work when nothing reads it (a big saving with 4 players)
+    const k = sw / w;
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.translate(sw / 2, sh / 2);
+    sctx.rotate(rot * Math.PI / 180);
+    sctx.drawImage(video, -vw * k / 2, -vh * k / 2, vw * k, vh * k);
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    frameFresh = false;
+  }
   document.body.classList.toggle('rotated', rot !== 0);
   const turn = rot === 0 ? 'upright' : rot === 180 ? 'upside down' : rot > 0 ? 'turned ↻' : 'turned ↺';
   if ($('turn').textContent !== turn) $('turn').textContent = turn;
@@ -261,9 +289,6 @@ function uprightFrame() {
   // a tall (portrait) picture sees far fewer people: ask for the phone to go sideways
   const tall = h > w * 1.05;
   if ($('turnTip').hidden === tall) $('turnTip').hidden = !tall;
-  const sw = Math.min(SMALL_W, w), sh = Math.round(sw * h / w);
-  if (smallCv.width !== sw || smallCv.height !== sh) { smallCv.width = sw; smallCv.height = sh; }
-  sctx.drawImage(frameCv, 0, 0, sw, sh);
   return smallCv;
 }
 
@@ -313,9 +338,19 @@ setInterval(() => { if (running && !saver && performance.now() - lastTouch > SAV
 }
 
 // ---------- main loop ----------
+// only work on NEW camera pictures: the screen refreshes ~60 times a second but the camera
+// gives ~30 pictures — detecting the same picture twice was half the phone's work (and heat)
+let newFrame = true;
+const hasVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+if (hasVFC) { const onFrame = () => { newFrame = true; video.requestVideoFrameCallback(onFrame); }; video.requestVideoFrameCallback(onFrame); }
+let lastWork = 0;
 function loop() {
   if (!running) return;
-  if (video.readyState >= 2 && video.videoWidth) {
+  // a new picture — or, in case this browser stops saying so (a hidden video), every 70 ms anyway
+  const fresh = !hasVFC || newFrame || performance.now() - lastWork > 70;
+  if (fresh && video.readyState >= 2 && video.videoWidth) {
+    newFrame = false; lastWork = performance.now();
+    const tF = performance.now();
     const src = uprightFrame();
     // a small preview picture for the lobby, 4 a second (~10 KB each)
     if (wantPics && performance.now() - lastPic > 250) {
@@ -332,11 +367,12 @@ function loop() {
     // everyone's clothes colours, a few times a second (to tell the players apart)
     const colors = frames % 3 === 0 ? clothesOf(src, poses) : undefined;
     // hands, read close up from the full-resolution picture (a few per frame, taking turns)
-    if (hands && !handsOff && poses.length) {
+    if (needFull() && frameFresh && poses.length) {
       try { lastHands = hands.read(frameCv, poses); } catch (e) { console.warn('hands', e); }
       if (hands.msPerHand > 70) { handsOff = true; msg('Hand reading switched off (this phone is too slow for it)'); }
     } else lastHands = [];
-    send({ type: 'pose', t: performance.now(), inf: Math.round(ms), fps, aspect, poses, worlds, colors, hands: lastHands.length ? lastHands : undefined, still: isStill() });
+    const work = Math.round(performance.now() - tF);           // this frame's whole job on the phone
+    send({ type: 'pose', t: performance.now(), inf: Math.round(ms), work, handsOn: needFull(), fps, aspect, poses, worlds, colors, hands: lastHands.length ? lastHands : undefined, still: isStill() });
     draw(poses);
     if (!saver && lastHands.length) {
       // what the hand reader sees: ✊ fist, ✋ open (fresh readings only)

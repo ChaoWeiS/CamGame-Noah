@@ -431,6 +431,13 @@ export const net = {
     this.wantPics = on;
     for (const c of this.conns) if (c.open) { try { c.send({ type: 'pics', on: on && c === this.viewConn() }); } catch (_) {} }
   },
+  // only some games look at hands (open/fist): reading them is the phone's costliest job
+  // with 4 players, so it's switched on just for those games
+  wantHands: false,
+  handsWanted(on) {
+    this.wantHands = !!on;
+    for (const c of this.conns) if (c.open) { try { c.send({ type: 'hands', on: this.wantHands }); } catch (_) {} }
+  },
   // face snapshots: ask the main camera to cut these squares out of its picture
   requestFaces(boxes) {
     const c = this.viewConn();
@@ -563,7 +570,7 @@ export const net = {
           }
           stats.linked = 0;
           if (c !== this.conn) { if (!this.conn && this.mainDev) this.frontCheck(c, d); return; }   // standby phones only help with linking
-          stats.fps = d.fps; stats.inf = d.inf;
+          stats.fps = d.fps; stats.inf = d.inf; stats.work = d.work; stats.handsOn = d.handsOn;
           tracker.ingest(d.poses, d.aspect, d.worlds, d.colors, d.hands);
           return;
         }
@@ -571,6 +578,7 @@ export const net = {
         if (d.type === 'pong') {
           stats.rtt = Math.round(performance.now() - d.t);
         } else if (d.type === 'hello') {
+          try { c.send({ type: 'hands', on: this.wantHands }); } catch (_) {}     // tell a new phone whether to read hands
           stats.camera = d.camera || '';
           stats.phoneBuild = d.build || 'old';
           const mine = document.querySelector('meta[name=build]')?.content;

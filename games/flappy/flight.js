@@ -7,7 +7,7 @@
 // mode 'sky': Sky Rings — fly down a mountain valley over the flood through big rings; an arrow points to the next one.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { tracker, input, PLAYER_CSS } from '../../js/core.js';
+import { tracker, input, PLAYER_CSS, net } from '../../js/core.js';
 import { W, H, rng, session, charById, setupPanes } from '../../js/scenes/common.js';
 import { OverlayText } from '../../js/stage3d.js';
 import { LITE } from '../../js/mode.js';
@@ -404,6 +404,8 @@ export class FlightScene extends Phaser.Scene {
   constructor(key, mode) { super(key); this.mode = mode; }
 
   create() {
+    net.handsWanted(true);                        // this game reads open hands and fists
+    this.events.once('shutdown', () => net.handsWanted(false));
     const M = this.M = MODES[this.mode];
     session.seed = (Math.random() * 1e9) | 0;
     this.course = this.mode === 'ark' ? arkCourse(session.seed, M.roundMs, M.speed) : skyCourse(session.seed);

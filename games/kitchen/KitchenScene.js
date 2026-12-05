@@ -6,7 +6,7 @@
 // Finish the list and the dish is served (points for its ingredients, plus a bonus).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { tracker, input, PLAYER_CSS } from '../../js/core.js';
+import { tracker, input, PLAYER_CSS, net } from '../../js/core.js';
 import { W, H, rng, session, charById } from '../../js/scenes/common.js';
 import { Stage3D, OverlayText } from '../../js/stage3d.js';
 import { finishGame } from '../../js/games.js';
@@ -131,6 +131,8 @@ export class KitchenScene extends Phaser.Scene {
   constructor() { super('Kitchen'); }
 
   create() {
+    net.handsWanted(true);                        // this game reads open hands and fists
+    this.events.once('shutdown', () => net.handsWanted(false));
     session.seed = (Math.random() * 1e9) | 0;
     this.r = rng(session.seed ^ 0x6b);
     this.stage = new Stage3D(this.game);
