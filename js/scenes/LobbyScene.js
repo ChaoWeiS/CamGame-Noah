@@ -1,3 +1,4 @@
+import { clothesDiff } from '../clothes.js';
 import { tracker, stats, net, localCam, PLAYER_COLORS, PLAYER_CSS, MAX_PLAYERS } from '../core.js';
 import { W, H, txt, sky, drawSkeleton, Hold, session, loadCharacters, CHARACTERS } from './common.js';
 import { Puppet } from '../puppet.js';
@@ -9,6 +10,8 @@ import { snapFaces } from '../faces.js';
 import { PHONE, PHONE_PLAYERS, goFullLandscape } from '../mode.js';
 
 const $ = (id) => document.getElementById(id);
+
+const LOBBY_KEEP_MS = 5000;   // an animal stays reserved this long after its person leaves
 
 export class LobbyScene extends Phaser.Scene {
   constructor() { super('Lobby'); }
@@ -142,25 +145,41 @@ export class LobbyScene extends Phaser.Scene {
     this.frameG.clear().lineStyle(6, 0xfff8e6, 0.55).strokeRect(ox + 3, oy + 3, f.w - 6, f.h - 6);
     if (!fresh) this.frameG.fillStyle(0x16303f, 1).fillRect(ox + 6, oy + 6, f.w - 12, f.h - 12);
 
-    // Each tracked person keeps the same animal (by track id), wherever they move.
+    // Each person keeps their animal, wherever they move — and it stays theirs for 5 s after
+    // they leave the picture (or the tracker loses them for a moment): someone coming back near
+    // where they were, or in the same clothes, gets the same animal back. After 5 s away it's
+    // free for someone else.
     const people = tracker.people().slice(0, MAX_PLAYERS);
-    this.slotOf = this.slotOf || new Map();            // track id → animal slot
-    const alive = new Set(tracker.tracks.map((t) => t.id));
-    for (const id of [...this.slotOf.keys()]) if (!alive.has(id)) this.slotOf.delete(id);
-    const shownIds = new Set(people.map((t) => t.id));
-    for (const t of people) {
-      if (this.slotOf.has(t.id)) continue;
-      const used = new Set(this.slotOf.values());
-      let free = -1;
-      for (let k = 0; k < MAX_PLAYERS; k++) if (!used.has(k)) { free = k; break; }
-      // all four taken — by people the tracker still remembers but who aren't among the ones
-      // shown (someone at the back of the room, say): take one of those back
-      if (free < 0) {
-        const stale = [...this.slotOf.entries()].find(([id]) => !shownIds.has(id));
-        if (stale) { this.slotOf.delete(stale[0]); free = stale[1]; }
-      }
-      if (free >= 0) this.slotOf.set(t.id, free);
+    const nowMs = performance.now();
+    this.slots = this.slots || new Array(MAX_PLAYERS).fill(null);   // slot → { id, seenAt, x, y, s, look }
+    const byId = new Map(people.map((t) => [t.id, t]));
+    for (let k = 0; k < MAX_PLAYERS; k++) {
+      const sl = this.slots[k];
+      if (!sl) continue;
+      const t = byId.get(sl.id);
+      if (t) Object.assign(sl, { seenAt: nowMs, x: t.torso.x, y: t.torso.y, s: t.torso.s, look: t.look || sl.look });
+      else if (nowMs - sl.seenAt > LOBBY_KEEP_MS) this.slots[k] = null;      // gone for good: free it
     }
+    const held = new Set(this.slots.filter(Boolean).map((sl) => sl.id));
+    for (const t of people) {
+      if (held.has(t.id)) continue;
+      // someone back within 5 s? the reserved animal nearest them (and dressed alike) is theirs
+      let best = -1, bestC = Infinity;
+      for (let k = 0; k < MAX_PLAYERS; k++) {
+        const sl = this.slots[k];
+        if (!sl || byId.has(sl.id)) continue;                              // free, or its person is here
+        const far = Math.hypot(t.torso.x - sl.x, t.torso.y - sl.y) / Math.max(t.torso.s, sl.s);
+        const cd = clothesDiff(sl.look, t.look);
+        const c = far * 10 + (cd ?? 12);
+        if (c < bestC) { bestC = c; best = k; }
+      }
+      if (best < 0 || bestC > 60) best = this.slots.findIndex((sl) => !sl);   // or a free animal
+      if (best < 0) continue;                                              // all four reserved: wait
+      this.slots[best] = { id: t.id, seenAt: nowMs, x: t.torso.x, y: t.torso.y, s: t.torso.s, look: t.look };
+      held.add(t.id);
+    }
+    this.slotOf = new Map();                                               // track id → animal slot
+    this.slots.forEach((sl, k) => { if (sl && byId.has(sl.id)) this.slotOf.set(sl.id, k); });
     // smooth each person's points (once per new camera frame — the game runs faster than the camera)
     for (const t of people) {
       if (!t.sm) t.sm = { s2: new SkeletonSmoother(1.0, 2.0), s3: new SkeletonSmoother(0.8, 1.5) };
