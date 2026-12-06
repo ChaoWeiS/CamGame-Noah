@@ -147,10 +147,19 @@ export class LobbyScene extends Phaser.Scene {
     this.slotOf = this.slotOf || new Map();            // track id → animal slot
     const alive = new Set(tracker.tracks.map((t) => t.id));
     for (const id of [...this.slotOf.keys()]) if (!alive.has(id)) this.slotOf.delete(id);
+    const shownIds = new Set(people.map((t) => t.id));
     for (const t of people) {
       if (this.slotOf.has(t.id)) continue;
       const used = new Set(this.slotOf.values());
-      for (let k = 0; k < MAX_PLAYERS; k++) if (!used.has(k)) { this.slotOf.set(t.id, k); break; }
+      let free = -1;
+      for (let k = 0; k < MAX_PLAYERS; k++) if (!used.has(k)) { free = k; break; }
+      // all four taken — by people the tracker still remembers but who aren't among the ones
+      // shown (someone at the back of the room, say): take one of those back
+      if (free < 0) {
+        const stale = [...this.slotOf.entries()].find(([id]) => !shownIds.has(id));
+        if (stale) { this.slotOf.delete(stale[0]); free = stale[1]; }
+      }
+      if (free >= 0) this.slotOf.set(t.id, free);
     }
     // smooth each person's points (once per new camera frame — the game runs faster than the camera)
     for (const t of people) {
@@ -174,7 +183,9 @@ export class LobbyScene extends Phaser.Scene {
     let handsUp = 0;
     const shown = new Set();
     people.forEach((t, i) => {
-      const slot = this.slotOf.get(t.id), sp = spots[i], id = CHARACTERS[slot % CHARACTERS.length].id;
+      const slot = this.slotOf.get(t.id);
+      if (slot === undefined) return;                 // no animal free for this person (yet)
+      const sp = spots[i], id = CHARACTERS[slot % CHARACTERS.length].id;
       shown.add(slot);
       // a faint box in the person's colour shows who the tracker thinks is who
       const b0 = map({ x: t.box.x0, y: t.box.y0 }), b1 = map({ x: t.box.x1, y: t.box.y1 });
