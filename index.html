@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="build" content="1206-121647-lobby-keep5">
+<meta name="build" content="1211-122440-fullscreen-btn">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Race to the Ark</title>
@@ -185,6 +185,11 @@
   }
   #netStatus { font: 600 13px system-ui, sans-serif; opacity: 0.85; margin: 2px 0; }
   #netStatus.bad { color: #ffb4a8; opacity: 1; } #netStatus.ok { color: #9be3a6; }
+  #fsBtn { position: fixed; top: 10px; right: 10px; z-index: 60; padding: 8px 14px; border-radius: 10px; border: 0;
+    background: rgba(20, 40, 55, 0.65); color: #fff8e6; font: 600 16px system-ui, sans-serif; cursor: pointer;
+    transition: opacity 0.4s; }
+  #fsBtn.idle { opacity: 0; pointer-events: none; }
+  #fsBtn[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -223,6 +228,7 @@
     <div id="kbhelp" class="pc-only"></div>
   </div>
   <div id="hud"></div>
+  <button id="fsBtn" title="Full screen (or double-click anywhere)">⛶ Full screen</button>
   <div id="turnPhone">↻<br>Turn your phone sideways</div>
 </div>
 <script type="importmap">

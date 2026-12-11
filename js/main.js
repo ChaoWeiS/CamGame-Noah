@@ -81,6 +81,26 @@ setInterval(() => {
     players ? `swapped back <b>${stats.swapsFixed || 0}</b> · picked up again <b>${stats.rematched || 0}</b>` : '',
   ].filter(Boolean).join('<br>');
 }, 250);
+// ---- full screen: a button in the corner (fades when the mouse is still), or double-click
+// anywhere. Older TV / Safari browsers only know the webkit-prefixed calls.
+{
+  const el = document.documentElement;
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const enter = () => (el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen?.());
+  const leave = () => (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen?.());
+  const toggle = () => { try { const r = isFull() ? leave() : enter(); r?.catch?.(() => {}); } catch (_) {} };
+  const btn = $('fsBtn');
+  const canFull = !!(el.requestFullscreen || el.webkitRequestFullscreen);
+  if (!canFull) btn.hidden = true;                      // this browser can't (it may already be full screen)
+  const sync = () => { btn.textContent = isFull() ? '✕ Exit full screen' : '⛶ Full screen'; };
+  btn.onclick = () => { toggle(); btn.blur(); };
+  document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync);
+  window.addEventListener('dblclick', (e) => { if (e.target.closest?.('button, input, a')) return; toggle(); });
+  let still;
+  const wake = () => { btn.classList.remove('idle'); clearTimeout(still); still = setTimeout(() => btn.classList.add('idle'), 4000); };
+  window.addEventListener('mousemove', wake); window.addEventListener('pointerdown', wake); wake();
+}
+
 window.addEventListener('keydown', (e) => {
   if (e.key === 'd' && !tracker.players.some((p) => p.kind === 'keyboard')) $('hud').hidden = !$('hud').hidden;
   if (e.key === 'F9') $('hud').hidden = !$('hud').hidden;
